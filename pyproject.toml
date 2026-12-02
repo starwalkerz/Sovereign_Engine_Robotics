@@ -1,0 +1,107 @@
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sovereign-engine-robotics"
+version = "0.1.0a1"
+description = "A deterministic robotics runtime built on the Sovereign Engine execution kernel."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [
+    { name = "Sovereign Engine Contributors" }
+]
+keywords = [
+    "deterministic",
+    "execution-engine",
+    "agent-runtime",
+    "llm",
+    "orchestration",
+    "robotics",
+    "temporal-coordination",
+    "self-hosted",
+    "authorization",
+    "persistence"
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules"
+]
+
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "hypothesis>=6.100",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "build>=1.2"
+]
+
+[project.scripts]
+sovereign = "sovereign.cli.main:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["sovereign", "sovereign_robotics"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/sovereign",
+    "/sovereign_robotics",
+    "/tests",
+    "/README.md",
+    "/ARCHITECTURE.md",
+    "/docs/robotics",
+    "/SPECIFICATION.md",
+    "/THREAT_MODEL.md",
+    "/LICENSE",
+    "/pyproject.toml"
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config"
+]
+
+[tool.coverage.run]
+branch = true
+source = ["sovereign", "sovereign_robotics"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "I",
+    "UP",
+    "B",
+    "SIM",
+    "RUF"
+]
+
+[tool.mypy]
+python_version = "3.11"
+warn_unused_configs = true
+disallow_any_generics = true
+no_implicit_reexport = true
