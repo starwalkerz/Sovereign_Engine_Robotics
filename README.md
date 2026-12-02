@@ -1,960 +1,516 @@
 # Sovereign Engine Robotics
 
-**A deterministic robotics architecture with bounded, self-hosted intelligence.**
+**A modular, provider-independent robotics architecture built around governed intelligence, composable skills, multi-rate control and an optional Physical Intelligence Layer.**
 
-Sovereign Engine Robotics extends the Sovereign deterministic execution kernel into physical systems. It keeps task interpretation, authorization, temporal coordination, physical safety and hardware execution in separate, auditable layers. The original `sovereign` package remains the general-purpose execution kernel; `sovereign_robotics` is its optional robotics sibling.
+Sovereign Engine Robotics extends the Sovereign Engine architecture into the domain of physical systems. It is designed to coordinate perception, reasoning, planning, skill execution and physical actuation without making any single AI provider, robotics platform or hardware configuration a mandatory dependency.
 
-Its central design principle is simple:
+The central architectural principle is separation of concerns:
 
-> Intelligence may interpret a request and propose an action. The deterministic runtime decides whether that action is valid, authorized, executable, and complete.
+- The **Core Engine** governs execution, coordination and system-level authority.
+- **Intelligence providers** supply optional model-dependent capabilities.
+- The **Physical Intelligence Layer** connects the engine to physical sensors, actuators and robotics hardware.
+- **Skills** define reusable capabilities and task procedures.
+- The **Kernel** retains authority over execution, permissions and safety constraints.
 
-The system combines a deterministic execution kernel with pluggable intelligence, domain skills, structured planning, controlled integrations, and persistent execution records.
+The architecture is intended to support both software-only operation and physical robotics deployments.
 
-The robotics extension is being developed incrementally. Its initial temporal foundation has no mandatory ROS 2, simulator, GPU or model-provider dependency. See [the temporal foundation design](docs/robotics/TEMPORAL_FOUNDATION.md).
-The current sensor, actuator and software safety contracts are documented in [Robotics Interfaces and Safety](docs/robotics/INTERFACES_AND_SAFETY.md). These contracts do not replace safety-rated hardware.
-
-The repository now includes a dependency-free two-joint planar-arm demonstrator with forward/inverse kinematics, velocity-limited simulated feedback, validated commands, KAIROS joint-phase observation and a deterministic pick-and-place task. See [the planar arm simulation guide](docs/robotics/PLANAR_ARM_SIMULATION.md) and [the current project status](docs/robotics/PROJECT_STATUS.md).
-
-The objective is not to build another autonomous agent that delegates its authority to an LLM. It is to build an execution system in which probabilistic intelligence operates within explicit, verifiable boundaries.
-
----
-
-## Core principles
-
-### 1. Deterministic authority
-
-The execution kernel owns:
-
-- Application state and state transitions.
-- Action registration and resolution.
-- Permission and capability enforcement.
-- Input and output validation.
-- Execution plans and their lifecycle.
-- Reservation and idempotency controls.
-- Persistence and execution records.
-- Final execution outcomes.
-
-A model cannot directly modify these components or independently declare an operation successful.
-
-### 2. Bounded intelligence
-
-Language models are interpreters, not state authorities.
-
-A model can:
-
-- Interpret natural-language requests.
-- Extract structured information.
-- Identify user intent.
-- Resolve linguistic ambiguity.
-- Apply domain-specific instructions.
-- Propose a structured action.
-- Generate customer-facing language.
-
-A model cannot independently:
-
-- Execute a transaction.
-- Change application state.
-- Grant permissions.
-- Bypass policy.
-- Confirm an external booking.
-- Invent an execution result.
-- Override the deterministic runtime.
-
-This separation allows intelligence providers to be replaced without redesigning the execution kernel.
-
-### 3. Explicit capabilities
-
-External operations are exposed through registered capabilities and controlled handlers.
-
-The model proposes an action identifier and arguments. The runtime resolves the action against its registered capabilities, validates the proposal, checks authorization, and controls execution.
-
-An instruction in a skill or a model-generated response never constitutes permission to execute an operation.
-
-### 4. Replaceable components
-
-Sovereign is designed around independent subsystems:
-
-- Execution and planning.
-- Intelligence providers.
-- Domain skills.
-- Language handling.
-- Persistence.
-- External integrations.
-- Evaluation and verification.
-
-These components should be replaceable without compromising the authority boundaries of the kernel.
+> **Design principle:** The engine must not depend on the presence of a physical robot or an external AI provider merely to start and perform operations that do not require them.
 
 ---
 
-## Architecture
+## 1. Architecture Overview
 
-```text
-                    USER / EXTERNAL REQUEST
-                              |
-                              v
-                    INPUT NORMALIZATION
-                              |
-                              v
-                    LANGUAGE RESOLUTION
-                              |
-                              v
-                     DOMAIN SKILL RESOLUTION
-                              |
-                              v
-                  BOUNDED INTELLIGENCE LAYER
-                     (Local Ollama Models)
-                               |
-                OPTIONAL INTELLIGENCE PROVIDERS
-                  (Self-hosted / Configurable)
-                               |
-                     +---------+---------+
-                     |                   |
-                     v                   v
-                MODEL READY        PROVIDER ABSENT
-                     |                   |
-                     v                   v
-              STRUCTURED PROPOSAL   EXPLICIT UNAVAILABLE
-                     |                   |
-                     +---------+---------+
-                               |
-                               v
-                       PROPOSAL VALIDATION
-                              |
-                              v
-                    STRUCTURED PROPOSAL
-                              |
-                              v
-                  PROPOSAL VALIDATION
-                              |
-                              v
-                 DETERMINISTIC PLANNER
-                              |
-                              v
-                POLICY / CAPABILITY CHECKS
-                              |
-                              v
-                  EXECUTION DISPATCHER
-                              |
-                  +-----------+-----------+
-                  |                       |
-                  v                       v
-            EXTERNAL HANDLERS        PERSISTENCE
-                  |                       |
-                  v                       v
-             RESULT VALIDATION     EXECUTION JOURNAL
-                  |                       |
-                  +-----------+-----------+
-                              |
-                              v
-                    DETERMINISTIC OUTCOME
-```
+Sovereign Engine Robotics is organized around a modular architecture in which capabilities can be independently configured and composed.
 
-The intelligence layer is replaceable. The deterministic execution boundary is not.
+### Core Engine
 
-### Architectural layers
+The Core Engine provides the coordination and governance layer.
+
+Its responsibilities include:
+
+- Configuration loading.
+- Skill discovery and validation.
+- Workflow construction and coordination.
+- Execution-state management.
+- Capability and dependency assessment.
+- Permission and authorization enforcement.
+- Safety-policy enforcement.
+- Failure handling and reporting.
+- Coordination between supervisory and execution cycles.
+
+The Core Engine should remain operational without physical robotics hardware and without an external LLM provider.
+
+Deterministic workflows and other supported operations should not require an AI model simply to execute.
+
+### Intelligence Providers
+
+Intelligence providers are optional integrations that supply model-dependent reasoning and other capabilities.
+
+The architecture should not require a particular provider, model family, hosted API or locally installed model.
+
+Provider credentials, endpoints and configuration are supplied by the user.
+
+If no provider is configured:
+
+- The Core Engine should still start.
+- Configuration and skill validation should remain available.
+- Supported deterministic workflows should remain executable.
+- Model-dependent operations should report that a provider is unavailable or unconfigured.
+- Unrelated workflows must not crash.
+- The system must not silently substitute an unconfigured provider or pretend that model-dependent reasoning occurred.
+
+### Physical Intelligence Layer
+
+The Physical Intelligence Layer is an optional extension connecting the Core Engine to the physical environment.
+
+It provides the interfaces through which the engine can receive environmental observations, access physical state and interact with authorized actuators.
+
+Depending on the deployment, this layer may include:
+
+- Cameras and machine vision.
+- Distance and proximity sensors.
+- Position and orientation sensors.
+- Environmental sensors.
+- Force and torque sensors.
+- Robotic arms and grippers.
+- Mobile robotic platforms.
+- Conveyors and sorting equipment.
+- Specialized manufacturing equipment.
+- Other compatible sensor and actuator interfaces.
+
+The Physical Intelligence Layer is not a prerequisite for running the Core Engine.
+
+### Two operating configurations
+
+**Configuration A: Without the Physical Intelligence Layer**
+
+The engine can be used for:
+
+- Software-only development.
+- Skill definition and validation.
+- Workflow composition.
+- Deterministic execution.
+- Simulation and testing where suitable simulation interfaces are configured.
+- Architecture development.
+- Non-robotic applications.
+
+Hardware-dependent operations should report unavailable capabilities rather than crash or pretend that physical execution has taken place.
+
+**Configuration B: With the Physical Intelligence Layer**
+
+When compatible hardware and interfaces are configured, the engine can extend its operation into the physical environment.
+
+It can then coordinate:
+
+- Environmental observations.
+- Perception and interpretation.
+- Skill selection.
+- Task planning.
+- Authorized actuator operations.
+- Execution feedback.
+- Verification and recovery.
+
+The presence of physical hardware does not grant skills or models unrestricted authority over it.
+
+---
+
+## 2. Separation of Intelligence, Governance and Actuation
+
+The architecture distinguishes between three fundamentally different functions.
 
 | Layer | Responsibility |
 |---|---|
-| Input | Receive and preserve the original request |
-| Language | Normalize text and resolve language |
-| Skills | Supply domain-specific instructions |
-| Intelligence | Interpret requests and propose structured actions |
-| Validation | Reject malformed or unauthorized proposals |
-| Planning | Construct and validate execution plans |
-| Policy | Enforce capabilities and execution constraints |
-| Dispatcher | Resolve and execute authorized actions |
-| Persistence | Record execution state and support recovery |
-| Evaluation | Measure model and workflow performance |
+| Intelligence | Interpretation, inference, planning and candidate decisions |
+| Governance | Permissions, policy, validation, execution authority and safety |
+| Physical execution | Sensor acquisition, actuator commands and feedback |
+
+An intelligence provider may propose an action. A skill may describe how to perform it. Neither automatically receives authority to execute it.
+
+The Kernel remains responsible for determining whether an operation is permitted.
+
+The same principle applies to composed workflows: combining several individually valid skills does not automatically authorize their execution.
+
+No skill, model or workflow may:
+
+- Grant itself additional permissions.
+- Modify actuator safety limits.
+- Bypass the Kernel.
+- Bypass applicable policy or safety validation.
+- Authorize its own physical execution.
+- Treat a proposed action as an executed action.
+- Represent an unverified physical outcome as successful.
 
 ---
 
-## Intelligence providers
+## 3. Multi-Rate Temporal Architecture
 
-Sovereign is designed to support self-hosted language models through [Ollama](https://ollama.com/).
+The robotics architecture uses nested temporal cycles rather than treating every system operation as part of one undifferentiated control loop.
 
-This allows organizations to operate local inference infrastructure rather than making their execution architecture dependent on a proprietary hosted model.
+The important distinction is between supervisory decision-making and actuator execution.
 
-The model provider is an implementation detail of the intelligence layer.
+### Supervisory cycle
 
+The supervisory cycle coordinates higher-level system activity.
 
-## Operational independence and configuration
+It can include:
 
-Sovereign must remain operational without configured intelligence providers or external integrations.
+- Environmental assessment.
+- State interpretation.
+- Skill selection.
+- Task planning.
+- Workflow coordination.
+- Reassessment of objectives.
+- Review of execution feedback.
 
-The deterministic execution kernel is the mandatory system foundation. Intelligence providers and external services are optional extensions.
+This cycle operates at a timescale appropriate to the task and available computational resources.
 
-### Core operating requirements
+### Actuator cycle
 
-The core engine must be capable of:
+The actuator cycle handles lower-level physical execution.
 
-- Starting without an LLM provider.
-- Loading its runtime configuration.
-- Discovering and validating installed domain skills.
-- Initializing deterministic planning and execution components.
-- Initializing persistence and recovery components.
-- Running workflows that do not require probabilistic interpretation.
-- Reporting subsystem availability and configuration status.
+It can include:
 
-The absence of provider credentials, endpoints, or locally installed models must not prevent core initialization.
+- Motor commands.
+- Position control.
+- Velocity control.
+- Force control.
+- Gripper operation.
+- Continuous feedback.
+- Local control-loop corrections.
 
-### Optional intelligence providers
+Actuator execution generally requires a faster and more predictable timescale than supervisory reasoning.
 
-Model providers are configured by the operator during deployment or setup.
+### Nested coordination
 
-The repository must not require users to supply provider credentials during installation, contain hard-coded credentials, or assume that a particular inference endpoint is available.
+The two cycles are independently timed but coordinated.
 
-Provider configuration must support:
+A supervisory decision does not need to be recomputed at every actuator update. Likewise, an actuator controller does not need to wait for a new high-level reasoning operation before performing every control update.
 
-- User-supplied endpoints.
-- User-supplied credentials where required.
-- Explicit model selection.
-- Provider availability checks.
-- Configuration validation.
-- Clear operational status reporting.
+The intended arrangement is:
 
-When no provider is configured, model-dependent operations must return an explicit unavailable result.
+1. The supervisory cycle establishes an objective or authorized action.
+2. The relevant execution interface receives the approved command or target.
+3. The actuator cycle performs the required lower-level control.
+4. Sensors and execution feedback update the system's understanding of the physical state.
+5. The supervisory cycle reassesses the situation when required.
 
-They must not:
+Actual frequencies, synchronization mechanisms, deadlines and control guarantees depend on the hardware and implementation.
 
-- Crash the core runtime.
-- Silently substitute another model.
-- Fabricate model-generated interpretations.
-- Treat an unavailable provider as a successful operation.
-- Change execution policy to compensate for missing intelligence.
+The architecture does not prescribe universal control-loop frequencies.
 
-A provider becoming unavailable must not invalidate previously persisted execution records or compromise deterministic recovery.
+### Temporal coordination and KAIROS
 
-### Optional external integrations
+The temporal organization follows the broader KAIROS approach: distinct processes operate on their own cycles while remaining coordinated within a common system.
 
-External integrations must follow a separate configuration and authorization process.
+This permits a hierarchy of processes rather than forcing perception, reasoning, planning and physical actuation into a single clock.
 
-By default, external actions remain disabled until:
+The objective is to make the architecture easier to model, extend and reason about while respecting the timing requirements of physical systems.
 
-1. The relevant integration has been configured.
-2. Required credentials or connection details have been supplied.
-3. The relevant capability has been explicitly registered.
-4. The necessary permissions have been granted.
-5. The operation has passed deterministic validation and authorization.
+---
 
-Missing integrations must produce explicit unavailable or disabled states rather than uncontrolled exceptions.
+## 4. Robotics Skills
 
-No external action may be enabled merely because a model, skill, or user request proposes it.
+Skills are modular definitions of capabilities and procedures.
 
-### Configuration ownership
+They describe what a capability does, the conditions under which it can be activated, its required inputs, expected outputs, execution procedure, preconditions, postconditions, constraints, failure handling and verification requirements.
 
-The operator owns provider and integration configuration.
+A skill is not equivalent to an unrestricted autonomous agent.
 
-The repository supplies configuration schemas, validation, initialization logic, and documented setup procedures. It must not embed deployment-specific credentials or require a particular provider to operate the core engine.
+It operates within the authority and capability boundaries established by the engine.
 
-Secrets must remain outside source-controlled files, skill instructions, model prompts, and execution records.
+### Foundational skills
 
-### Operational modes
+The initial robotics skill set contains four foundational definitions.
 
-Sovereign should distinguish three operational conditions:
+#### Environment Surveyor
 
-| Subsystem | Without configuration | With configuration |
+Establishes an observable representation of the current environment.
+
+Its responsibilities include:
+
+- Gathering available sensor observations.
+- Identifying relevant environmental features.
+- Recording object and obstacle observations.
+- Assessing the quality and freshness of observations.
+- Reporting uncertainty and incomplete information.
+- Providing environmental context to other skills.
+
+The Environment Surveyor must distinguish observed information from inferred information.
+
+#### Skill Learner
+
+Supports the acquisition of candidate skills from observations, demonstrations and task execution evidence.
+
+Its responsibilities include:
+
+- Identifying candidate reusable procedures.
+- Extracting procedural structure.
+- Recording required capabilities and dependencies.
+- Defining preconditions and expected outcomes.
+- Preserving provenance.
+- Identifying uncertainty and missing evidence.
+
+Learning a candidate skill does not automatically authorize its execution.
+
+#### Skill Refiner
+
+Supports evidence-based improvement of existing skill definitions.
+
+Its responsibilities include:
+
+- Reviewing execution outcomes.
+- Identifying recurring failures.
+- Comparing expected and observed results.
+- Proposing procedural improvements.
+- Identifying changed assumptions and dependencies.
+- Recording revisions and their supporting evidence.
+
+Refinement must not silently remove safety constraints or expand execution permissions.
+
+#### Skill Composer
+
+Constructs workflows from compatible existing skills.
+
+Its responsibilities include:
+
+- Identifying relevant skills.
+- Assessing input and output compatibility.
+- Mapping dependencies.
+- Establishing workflow structure.
+- Identifying resource conflicts.
+- Defining verification checkpoints.
+- Reporting missing capabilities and unresolved assumptions.
+
+The Skill Composer proposes workflows. It does not grant them execution authority.
+
+### Optional domain-specific skills
+
+The initial domain-specific definitions are:
+
+#### Item Sorter
+
+Supports structured item identification, classification, destination assignment and authorized pick-and-place operations.
+
+It must distinguish uncertain classifications from verified ones and avoid blind manipulation attempts.
+
+#### PCB Assembler
+
+Supports controlled printed circuit board assembly.
+
+Its workflow includes board identification, revision verification, bill-of-materials checking, component identification, placement planning, authorized execution and inspection.
+
+Physical placement and electrical functionality are separate verification outcomes.
+
+#### Image Generator
+
+Coordinates the generation of visual assets through a configured image-generation provider.
+
+It is provider-neutral and does not require a particular image-generation API or model.
+
+If no provider is configured, image generation should report its unavailability without disrupting unrelated engine operations.
+
+#### 3D Print Generator
+
+Supports the preparation of 3D-printable models and manufacturing instructions.
+
+Its workflow includes geometry generation, mesh validation, dimensional checks, print-orientation assessment and slicing preparation where supported.
+
+A geometrically valid model is not automatically mechanically adequate or safe to manufacture.
+
+### Initial skill inventory
+
+| Skill | Category | Status |
 |---|---|---|
-| Deterministic kernel | Operational | Operational |
-| Persistence | Operational if dependencies are available | Operational |
-| Skills | Load and validate locally | Load and validate locally |
-| Intelligence | Explicitly unavailable | Available subject to provider health |
-| External integrations | Disabled | Available subject to authorization |
-| Deterministic workflows | Operational | Operational |
-| Model-dependent workflows | Explicitly unavailable | Operational subject to validation |
+| Environment Surveyor | Foundational | Drafted |
+| Skill Learner | Foundational | Drafted |
+| Skill Refiner | Foundational | Drafted |
+| Skill Composer | Foundational | Drafted |
+| Item Sorter | Domain-specific | Drafted |
+| PCB Assembler | Domain-specific | Drafted |
+| Image Generator | Domain-specific | Drafted |
+| 3D Print Generator | Domain-specific | Drafted |
 
-The absence of optional services is a supported operating condition, not an initialization failure.
-
-
-### Model responsibilities
-
-Models may be selected according to:
-
-- Language capability.
-- Task-specific evaluation.
-- Structured-output reliability.
-- Context requirements.
-- Inference latency.
-- Memory consumption.
-- Hardware availability.
-
-The system should not assume that one model is optimal for every language or domain.
-
-A larger model is not automatically a better operational model. Selection should be based on measured performance against the application's own evaluation datasets.
-
-### Model routing
-
-The intended routing architecture evaluates models by language and task.
-
-For example:
-
-| Task | Evaluation dimension |
-|---|---|
-| Customer-service interpretation | Intent and request understanding |
-| E-commerce assistance | Product and order information extraction |
-| Travel reservations | Date, location and guest extraction |
-| Booking and bid inquiries | Commercial requirements and structured inquiry extraction |
-| Translation | Semantic preservation and terminology |
-| Response generation | Accuracy, clarity and language quality |
-
-Model-generated proposals must pass the same deterministic validation and authorization process regardless of the model selected.
+These are skill definitions, not claims that all corresponding hardware integrations, execution interfaces or Python implementations already exist.
 
 ---
 
-## Multilingual architecture
+## 5. Skill Lifecycle and Governance
 
-Language handling is independent of domain logic and model-provider implementation.
-
-Initial supported languages:
-
-| Language | Identifier |
-|---|---|
-| Finnish | `fi-FI` |
-| Swedish | `sv-SE` |
-| English | `en` |
-| Kiswahili | `sw` |
-
-The language subsystem is designed around several principles:
-
-- Preserve the original user input.
-- Use Unicode NFC normalization for a separate normalized representation.
-- Avoid destructive compatibility normalization.
-- Resolve explicit user language preferences before probabilistic detection.
-- Avoid guessing when language detection confidence is insufficient.
-- Preserve names, addresses, identifiers and reference numbers.
-- Keep translation separate from interpretation and execution.
-- Evaluate model capability independently for each language and task.
-
-Language detection is not an authorization mechanism. Language selection cannot change execution permissions or domain policy.
-
-Additional languages can be introduced through the language metadata and evaluation infrastructure without changing the execution kernel.
-
----
-
-## Domain skills
-
-Skills provide domain-specific instructions and interpretation context.
-
-The intended skill format follows the [Agent Skills convention](https://github.com/janestreet/agent_skills), using a `SKILL.md` file with YAML frontmatter and domain instructions.
-
-A skill describes how the intelligence layer should interpret a particular category of request. It does not grant execution permissions.
-
-### Initial domain catalogue
-
-| Domain | Skill identifier | Purpose |
-|---|---|---|
-| General customer service | `general-customer-service` | General inquiries, support requests and customer communication |
-| E-commerce | `ecommerce-assistance` | Product, order, delivery and return-related requests |
-| Travel and hotel reservations | `travel-hotel-reservations` | Accommodation, travel and reservation workflows |
-| Booking and bid inquiries | `booking-and-bid-inquiries` | Commercial inquiries, booking requests and bid-related information |
-
-### Skill structure
-
-A skill package can contain:
-
-```text
-skills/
-└── general-customer-service/
-    ├── SKILL.md
-    └── references/
-```
-
-The manifest provides machine-readable metadata. The instruction file provides domain-specific interpretation guidance.
-
-The skill subsystem is intended to provide:
-
-- Manifest parsing and validation.
-- Skill discovery and registration.
-- Explicit skill resolution.
-- Controlled instruction loading.
-- Bounded context construction.
-- Structured proposal validation.
-
-The runtime remains responsible for deciding whether any proposed action is permitted.
-
----
-
-## Execution and planning
-
-Sovereign separates interpretation from execution.
-
-A natural-language request is not an execution plan. A model-generated action is not an authorized operation.
+The skill lifecycle separates the definition of a capability from its authorization and execution.
 
 The intended lifecycle is:
 
-1. Receive the request.
-2. Resolve the relevant language and domain.
-3. Load the applicable skill.
-4. Obtain a structured proposal from the intelligence layer.
-5. Validate the proposal against the expected schema.
-6. Construct an execution plan.
-7. Check capabilities and authorization.
-8. Dispatch permitted operations.
-9. Validate handler results.
-10. Persist the outcome.
+1. **Discovery** — identify a required capability or candidate skill.
+2. **Learning** — derive a candidate definition from available evidence where appropriate.
+3. **Definition** — specify purpose, activation conditions, inputs, outputs, procedure and constraints.
+4. **Validation** — assess structural completeness, dependencies, contracts and safety constraints.
+5. **Approval and registration** — make the validated skill available through the authorized registry process.
+6. **Composition** — combine compatible skills into a proposed workflow.
+7. **Authorization** — have the Kernel and relevant governance mechanisms determine whether execution is permitted.
+8. **Execution** — perform authorized operations through the appropriate interfaces.
+9. **Verification** — assess actual outcomes against expected postconditions.
+10. **Refinement** — propose evidence-based improvements.
 
-The planner and dispatcher are deterministic components. They do not delegate their authority to the intelligence provider.
+A newly learned or modified skill must not automatically become an authorized physical capability.
 
-### Execution invariants
+A composed workflow must not inherit unrestricted authority from its constituent skills.
 
-The architecture is intended to enforce:
-
-- Exact action resolution.
-- Validated payloads.
-- Controlled handler invocation.
-- Validated handler results.
-- Explicit failure states.
-- No model-controlled state transitions.
-- No implicit permission escalation.
-- No false claims of successful external execution.
-
-A successful interpretation is not a successful execution. A successful dispatch is not necessarily confirmation from an external service. The runtime must preserve these distinctions.
+Execution permissions remain external to the skill definition.
 
 ---
 
-## Persistence and reliability
+## 6. Physical Safety and Execution Boundaries
 
-Persistent execution records are important for workflows involving reservations, orders, bookings and other operations with external consequences.
+Physical systems introduce consequences that cannot be treated as ordinary software errors.
 
-The persistence architecture is intended to support:
+The architecture therefore distinguishes between proposing, authorizing, executing and verifying an action.
 
-- Durable execution records.
-- Plan identity and digest binding.
-- Idempotency controls.
-- Reservation lifecycle tracking.
-- Backend reconciliation.
-- Recovery after process interruption.
-- Explicit handling of uncertain external outcomes.
+Relevant safety considerations include:
 
-### Reservations and idempotency
+- Workspace boundaries.
+- Collision avoidance.
+- Force and torque limits.
+- Velocity and acceleration limits.
+- Payload limits.
+- Tool and gripper constraints.
+- Emergency-stop mechanisms.
+- Hardware state and fault reporting.
+- Sensor validity and freshness.
+- Human presence and interaction.
+- Equipment-specific operating procedures.
 
-Reservation operations require particular care.
+Skills must respect the limits exposed by the configured hardware interfaces.
 
-A reservation record and an external booking are not the same thing. A local database transaction cannot guarantee that an external provider completed an operation exactly once.
+They must not invent missing hardware capabilities or assume that a device supports a particular operation.
 
-Sovereign therefore treats external execution and reconciliation as separate concerns.
+Where necessary information is missing, the system should report the limitation and avoid unsafe execution.
 
-The system should distinguish between:
+A successful command submission is not proof of successful physical execution.
 
-- Proposed.
-- Planned.
-- Pending.
-- Reserved.
-- Executed.
-- Confirmed.
-- Failed.
-- Unknown or awaiting reconciliation.
+A successful physical movement is not necessarily proof that the intended task was completed.
 
-The exact lifecycle is determined by the relevant runtime contract and external backend.
-
-**Important reliability boundary:** durable records, idempotency keys and reconciliation improve recovery and reduce duplicate operations. They do not independently establish universal exactly-once execution across external systems.
+Verification must be based on available evidence.
 
 ---
 
-## External integrations
+## 7. Provider and Hardware Independence
 
-External services should be accessed through explicit adapters and registered capabilities.
+The architecture is designed to avoid unnecessary coupling to external services and particular hardware vendors.
 
-Examples include:
+### Model independence
 
-- E-commerce platforms.
-- Booking and reservation providers.
-- Hotel and travel systems.
-- Customer relationship management systems.
-- Business inquiry and bid-management platforms.
-- Payment and order-management services.
+The engine should support different configured intelligence providers without making one provider mandatory.
 
-The integration layer should expose narrow operations with explicit input and output contracts.
+Provider credentials and endpoints are configured by the user.
 
-An external provider's response must be validated before the runtime treats it as an authoritative result.
+No credentials should be hardcoded into the repository.
 
-A model cannot manufacture an external confirmation.
+No unconfigured provider should be silently substituted.
 
----
+### Hardware independence
 
-## Security model
+The Physical Intelligence Layer should provide an integration boundary between the Core Engine and specific physical devices.
 
-Sovereign follows a deny-by-default approach to execution authority.
+Different hardware configurations may expose different capabilities.
 
-### Trust boundaries
+The engine should assess the capabilities actually available rather than assume that all robots share the same interfaces or operating characteristics.
 
-| Component | Trust level |
-|---|---|
-| Deterministic kernel | Execution authority |
-| Registered capability definitions | Application-controlled |
-| Policy and validation | Execution gate |
-| Persistence layer | Authoritative for recorded local state |
-| External service responses | Untrusted until validated |
-| Language model output | Untrusted proposal |
-| User-provided content | Untrusted input |
-| Skill instructions | Domain guidance, not permissions |
+### Optional dependencies
 
-### Security requirements
+The following are optional and deployment-dependent:
 
-- Validate all model-generated structured output.
-- Treat prompt content as untrusted.
-- Keep secrets outside prompts and skill instructions.
-- Restrict external operations to registered handlers.
-- Apply authorization independently of model output.
-- Avoid exposing unrestricted filesystem, database or network access to models.
-- Preserve auditability of execution decisions.
-- Reject malformed, unexpected or unauthorized proposals.
-- Keep policy enforcement outside probabilistic inference.
+- External LLM APIs.
+- Locally hosted language models.
+- Image-generation providers.
+- Machine-vision systems.
+- Cameras and depth sensors.
+- Motion-control systems.
+- Robotic arms and grippers.
+- Mobile platforms.
+- CAD and geometry systems.
+- PCB assembly equipment.
+- 3D printers.
+- Simulation environments.
 
-The model should never become the source of truth for application state.
+The absence of an optional dependency should affect only the operations that require it.
 
 ---
 
-## Technology
+## 8. Failure Handling and Verification
 
-| Component | Technology |
-|---|---|
-| Runtime | Python 3.11+ |
-| Packaging | Hatchling |
-| Intelligence backend | Ollama-compatible local models |
-| Structured data | JSON and validated Python types |
-| Persistence | SQLite-backed components |
-| Testing | pytest |
-| Static analysis | Ruff and mypy |
+Failures must be explicit, traceable and contained.
 
-The core package is designed to keep mandatory runtime dependencies minimal. Optional integrations and extensions may introduce their own dependencies.
+The architecture should distinguish between:
 
----
+- Missing configuration.
+- Missing provider.
+- Missing hardware.
+- Missing capability.
+- Invalid input.
+- Invalid skill definition.
+- Incompatible workflow contracts.
+- Authorization failure.
+- Safety validation failure.
+- Execution failure.
+- Verification failure.
+- Incomplete or ambiguous physical outcomes.
 
-## Installation
+A failure in one optional integration must not unnecessarily disable unrelated engine functionality.
 
-Clone the repository:
+The system must not silently substitute a capability, fabricate an execution result or report success without supporting evidence.
 
-```bash
-git clone https://github.com/starwalkerz/Sovereign_engine_2.git
-cd Sovereign_engine_2
-```
-
-Create a virtual environment:
-
-```bash
-python -m venv .venv
-```
-
-Activate it.
-
-Linux/macOS:
-
-```bash
-source .venv/bin/activate
-```
-
-Windows PowerShell:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-Install the package:
-
-```bash
-python -m pip install --upgrade pip
-python -m pip install -e .
-```
-
-For development and testing:
-
-```bash
-python -m pip install pytest ruff mypy
-```
-
-Install additional dependencies only when required by the relevant optional subsystem.
+For physical operations, failure handling should prioritize placing the system in an appropriate safe state according to the configured hardware and safety procedures.
 
 ---
 
-## Local model setup
+## 9. Development Status
 
-Install [Ollama](https://ollama.com/) and start the local service.
+The project is being developed incrementally.
 
-Pull a model appropriate for the available hardware:
+The distinction between architectural design, drafted definitions, validated interfaces and implemented execution must remain explicit.
 
-```bash
-ollama pull qwen3.5:9b
-```
+### Defined or drafted
 
-Larger model variants can be evaluated where memory and inference capacity permit.
+- Separation between Core Engine and optional Physical Intelligence Layer.
+- Operation with or without physical hardware as an architectural requirement.
+- Independence from mandatory external AI providers.
+- Separation between intelligence, governance and physical execution.
+- Multi-rate supervisory and actuator cycle architecture.
+- Foundational robotics skill definitions.
+- Optional domain-specific skill definitions.
+- Skill lifecycle and governance principles.
+- Explicit failure handling and verification requirements.
 
-The model catalogue is a candidate list, not an assertion that every candidate is installed or qualified for production use.
+### Next development stages
 
-Model availability, licensing and language performance should be checked before deployment.
+1. Compare skill definition structure and frontmatter with the repository's existing skill loader.
+2. Integrate the eight skill files using the repository's established conventions.
+3. Validate skill discovery and loading.
+4. Verify Core Engine startup without a configured model provider.
+5. Verify Core Engine startup without the Physical Intelligence Layer.
+6. Validate capability reporting when hardware-dependent operations are unavailable.
+7. Implement and test the interfaces required for physical sensor and actuator integration.
+8. Test supervisory and actuator cycle coordination.
+9. Expand simulation and hardware-in-the-loop verification where supported.
 
----
-
-## Testing
-
-Run the test suite:
-
-```bash
-python -m pytest
-```
-
-Run static analysis:
-
-```bash
-ruff check .
-```
-
-Run type checking:
-
-```bash
-mypy sovereign
-```
-
-The project targets a high test-coverage standard. Coverage thresholds should be enforced by the repository's test configuration and CI pipeline rather than inferred from the presence of test files.
-
-Tests should cover both successful operations and failure boundaries, especially:
-
-- Invalid plans.
-- Unauthorized capabilities.
-- Malformed model proposals.
-- Handler exceptions.
-- Persistence failures.
-- Duplicate requests.
-- Reservation reconciliation.
-- Language ambiguity.
-- Invalid skill metadata.
-- Unexpected external responses.
-
-Integration tests should use controlled mocks or test backends. Production external operations must never be invoked accidentally by unit tests.
-
-
-### Provider-independent startup verification
-
-The test suite must explicitly verify that Sovereign can initialize and execute deterministic workflows without an LLM provider or external integrations.
-
-Required verification scenarios:
-
-- Startup with no provider configuration.
-- Startup with missing provider credentials.
-- Startup with an unreachable configured provider.
-- Explicit unavailable results for model-dependent operations.
-- No silent model substitution.
-- Successful deterministic workflows without an LLM.
-- Skill discovery and validation without an LLM.
-- External integrations disabled by default.
-- Rejection of unauthorized external actions.
-- Successful initialization and recovery of persistence components.
-- Clean shutdown when optional subsystems are unavailable.
-
-### Integrated repository verification
-
-A release must not be described as runnable solely because individual modules or persistence components pass isolated tests.
-
-Verification must include:
-
-1. Package imports.
-2. CLI startup.
-3. Core initialization without a provider.
-4. Deterministic workflow execution.
-5. Skill validation.
-6. Model-unavailable behavior.
-7. External integration authorization.
-8. Persistence and recovery.
-9. Complete test suite.
-10. Package build and installation.
-
-Unverified capabilities must be identified explicitly. Documentation must distinguish implemented, tested, and planned functionality.
-
+The next stage is integration and validation, not an assumption that all planned functionality is already implemented.
 
 ---
 
-## Repository structure
+## 10. Design Philosophy
 
-The intended package organization is:
+Sovereign Engine Robotics is built around a simple proposition:
 
-```text
-Sovereign_engine_2/
-│
-├── sovereign/
-│   ├── harness/
-│   │   └── planning/
-│   │
-│   ├── runtime/
-│   │   ├── dispatcher.py
-│   │   ├── reservations.py
-│   │   └── persistence/
-│   │
-│   ├── skills/
-│   │   ├── manifest.py
-│   │   ├── registry.py
-│   │   ├── resolver.py
-│   │   ├── loader.py
-│   │   ├── context.py
-│   │   └── validation.py
-│   │
-│   ├── languages/
-│   │   ├── metadata.py
-│   │   ├── normalization.py
-│   │   ├── detection.py
-│   │   ├── profiles.py
-│   │   ├── terminology.py
-│   │   └── evaluation.py
-│   │
-│   ├── models/
-│   │   ├── interpreter.py
-│   │   └── ollama/
-│   │       ├── client.py
-│   │       ├── catalog.py
-│   │       └── router.py
-│   │
-│   └── domains/
-│
-├── tests/
-│   ├── unit/
-│   ├── languages/
-│   ├── models/
-│   └── skills/
-│
-├── pyproject.toml
-├── LICENSE
-└── README.md
-```
+**Intelligence should be capable of proposing actions without being granted unrestricted authority to execute them.**
 
-This describes the target organization; individual modules and integrations remain subject to repository integration and verification.
+A model can reason.  
+A skill can define a procedure.  
+A workflow can coordinate capabilities.  
+A physical interface can expose sensors and actuators.  
+But the engine remains responsible for governance.
 
----
+The same architecture should remain useful whether it is running as a software-only system, in a simulation environment or connected to physical robotics hardware.
 
-## Development roadmap
+The Physical Intelligence Layer extends the engine into the physical world. It does not define whether the engine itself can run.
 
-The project is being developed in stages.
-
-### Stage 1 — Deterministic execution foundation
-
-- Planning and execution contracts.
-- Dispatcher and capability resolution.
-- Validation and controlled outcomes.
-- Persistence and execution records.
-- Reservation and idempotency boundaries.
-
-### Stage 2 — Skill infrastructure
-
-- Agent Skills-compatible manifests.
-- Skill registry and resolver.
-- Instruction loading.
-- Context construction.
-- Structured proposal validation.
-
-### Stage 3 — Multilingual infrastructure
-
-- Finnish, Swedish, English and Kiswahili.
-- Unicode-safe normalization.
-- Language resolution and preference handling.
-- Terminology management.
-- Evaluation datasets and language-specific capability profiles.
-
-### Stage 4 — Local intelligence
-
-- Ollama client.
-- Model catalogue.
-- Model capability registry.
-- Evaluation-based routing.
-- Bounded skill interpreter.
-- Structured-output validation.
-
-### Stage 5 — Business domain workflows
-
-- General customer service.
-- E-commerce assistance.
-- Travel and hotel reservations.
-- Booking and bid inquiries.
-
-### Stage 6 — Reliability and production hardening
-
-- Dispatcher integration verification.
-- Persistent execution recovery.
-- External backend reconciliation.
-- Security and adversarial testing.
-- CI enforcement.
-- Performance and multilingual evaluation.
-
----
-
-## Design philosophy
-
-Sovereign is not intended to maximize the autonomy of a language model.
-
-It is intended to maximize the reliability of a system that uses language models.
-
-There is an important architectural distinction between a system that asks an AI to perform an operation and a system that uses AI to interpret a request before a controlled execution engine decides what can happen.
-
-The first makes the model part of the authority structure.
-
-The second makes the model a replaceable intelligence component.
-
-Sovereign adopts the second approach.
-
-This means that the system can benefit from increasingly capable open-weight models without allowing improvements in probabilistic inference to weaken deterministic guarantees.
-
-The execution kernel remains the foundation. Intelligence is an extension.
-
----
-
-# Sovereign Engine 2 — Usage Guide
-
-## 1. Overview
-
-Sovereign Engine is a deterministic execution framework with a modular, multilingual, model-assisted architecture.
-
-The engine separates:
-- Deterministic execution and state management.
-- Model-based interpretation and planning.
-- Domain-specific skill selection.
-- Authorization and policy enforcement.
-- External service integrations.
-- Durable execution and reservation records.
-
-Self-hosted language models provide interpretation and recommendations. They do not independently authorize operations or control persistent engine state.
-
-## 2. Architecture
-
-The operational sequence is:
-
-1. Receive a user request.
-2. Detect language and interpret the request.
-3. Select an appropriate language model.
-4. Resolve the relevant domain skill.
-5. Produce a structured execution proposal.
-6. Validate the proposal against deterministic policies.
-7. Obtain the required authorization.
-8. Construct and validate an execution plan.
-9. Persist execution intent and idempotency records.
-10. Dispatch authorized actions.
-11. Record action outcomes.
-12. Reconcile uncertain external outcomes.
-13. Finalize execution and reservation records.
-
-## 3. Model Configuration
-
-Configure the available self-hosted models through the engine's model configuration and routing interfaces.
-
-Recommended operating principles:
-
-- Keep model inference separate from authorization.
-- Select models according to language and task requirements.
-- Allow deterministic fallback when inference is unavailable.
-- Treat model output as untrusted input.
-- Never allow a model to bypass policy validation.
-
-Ollama can be used as a local model-serving backend where supported by the configured adapter.
-
-## 4. Domain Skills
-
-Domain skills provide specialized operational instructions.
-
-The intended domains are:
-
-- General customer service.
-- E-commerce.
-- Travel and hotel reservations.
-- Booking and bid inquiries.
-
-Skills should define their capabilities, required information, escalation conditions and permitted operations.
-
-Skill selection does not grant execution privileges.
-
-## 5. Execution and Persistence
-
-Execution records are maintained through SQLite-backed persistence.
-
-The journal tracks:
-
-- Execution identity.
-- Idempotency keys.
-- Plan identity and digest.
-- Reservation identity.
-- Individual action status.
-- Recorded outputs and errors.
-- Execution timestamps.
-
-An interrupted execution must be reconciled before uncertain actions can be considered complete.
-
-SQLite durability does not guarantee exactly-once execution across external systems.
-
-## 6. Reservations
-
-Reservations must be treated as externally confirmed operations.
-
-The engine should distinguish:
-
-- Proposed reservations.
-- Authorized reservations.
-- Submitted reservations.
-- Confirmed reservations.
-- Failed reservations.
-- Reservations requiring reconciliation.
-
-Never report a reservation as confirmed solely because a request was submitted.
-
-## 7. Security
-
-Operational security principles:
-
-- Explicit authorization before external actions.
-- Strict action registry and handler boundaries.
-- Input and payload validation.
-- Idempotency protection.
-- Durable execution journaling.
-- External outcome reconciliation.
-- Controlled error handling and escalation.
-
-Models and domain skills must never override these controls.
-
-## 8. Deployment
-
-Recommended deployment sequence:
-
-1. Install the project in an isolated Python environment.
-2. Install dependencies declared by the project.
-3. Configure the SQLite persistence location.
-4. Configure the model-serving backend.
-5. Register available models and domain skills.
-6. Configure external service adapters.
-7. Configure authorization policies.
-8. Start the engine through its declared application entry point.
-9. Monitor execution and reconciliation records.
-
-Use the repository's declared dependency manager and entry points rather than assuming a particular launch command.
-
-## 9. Operational Readiness
-
-Before production deployment, verify:
-
-- Model backend availability.
-- Skill discovery and loading.
-- Authorization enforcement.
-- Persistence durability.
-- External service idempotency.
-- Interrupted execution reconciliation.
-- Reservation backend reconciliation.
-- Credential and secret management.
-
-The engine should fail closed when authorization, persistence or required external reconciliation is unavailable.
-
-## 10. Design Principle
-
-Sovereign Engine follows one central principle:
-
-**Intelligence may propose. Deterministic infrastructure decides. Authorized execution changes the world.**
-
-## License
-
-Sovereign Engine is released under the MIT License.
-
-See [LICENSE](LICENSE) for the full license text.
-
----
-
-**Repository:** [starwalkerz/Sovereign_engine_2](https://github.com/starwalkerz/Sovereign_engine_2)
-
-## Robotics temporal runtime and KAIROS
-
-The optional `sovereign_robotics` package provides deterministic, hardware-independent
-cycle primitives and KAIROS telemetry analysis. The initial KAIROS layer supports
-validated timestamped telemetry, encoder-derived phase estimates, phase-conditioned
-residual analysis and deterministic anomaly classification. It does not schedule
-hard-real-time control, train baselines automatically, authorize motion or command
-actuators. See [`docs/robotics/TEMPORAL_FOUNDATION.md`](docs/robotics/TEMPORAL_FOUNDATION.md).
+That separation is fundamental to the design.
