@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sovereign-reasoning"
+version = "0.1.0a1"
+description = "Portable deterministic ontology, reasoning and meta-reasoning subsystem for Sovereign Engine"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [{name = "Sovereign Engine Contributors"}]
+dependencies = []
+
+[project.optional-dependencies]
+ontology = ["owlapy>=1.6", "rdflib>=7.0"]
+dev = ["pytest>=8.0", "build>=1.2"]
+all = ["owlapy>=1.6", "rdflib>=7.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sovereign_reasoning"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/sovereign_reasoning", "/tests", "/README.md", "/ARCHITECTURE.md", "/LICENSE"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
