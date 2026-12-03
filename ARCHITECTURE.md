@@ -1,224 +1,445 @@
+# Sovereign Engine — System Architecture
 
-# Sovereign Engine Architecture
+## 1. Purpose and system boundary
 
-## 1. Purpose
+Sovereign Engine is a deterministic execution kernel with optional, replaceable
+intelligence and domain-specific extensions. It is designed to accept
+probabilistic interpretations and proposals without delegating execution
+authority to a language model.
 
-Sovereign Engine is a deterministic execution kernel for bounded,
-pluggable intelligence.
+The repository is organized around three sibling Python packages:
 
-It separates reasoning and planning from authorization, state
-validation, resource reservation and external action execution.
+- `sovereign/` — the general-purpose execution kernel.
+- `sovereign_robotics/` — robotics-specific temporal, sensor, actuator,
+  safety-validation and simulation components.
+- `sovereign_reasoning/` — a portable ontology and deterministic
+  reasoning/meta-reasoning subsystem.
 
-Language models are replaceable reasoning components. They do not
-own execution state, authorize operations or directly mutate runtime
-state.
+The sibling arrangement is deliberate. Robotics and reasoning can be
+developed, installed and tested as separate subsystems. Neither is the
+authority source for the core execution kernel, and neither should silently
+change kernel policy.
 
-## 2. Architectural principles
+The repository also contains two skill collections:
 
-- Deterministic execution decisions.
-- Explicit authorization boundaries.
-- Capability-based action permissions.
-- Immutable execution plans.
-- State freshness validation.
-- Durable execution and reservation records.
-- Idempotency-aware external operations.
-- Explicit failure and uncertainty states.
-- Self-hosted models and integrations.
-- No mandatory external runtime service.
+- `skills/` — general business and service-domain skills.
+- `robotics/skills/` — robotics-domain skill definitions.
 
-## 3. Runtime layers
+These are instruction bundles loaded through the kernel's skill interfaces;
+they are not hardware drivers or permission grants.
 
-### Core
+## 2. Architectural invariants
 
-Provides canonical serialization, hashing and foundational types.
+The system is built around the following invariants:
 
-### Harness
+1. **Deterministic authority.** Authorization, capability checks, state
+   transitions and execution outcomes belong to deterministic runtime code.
+2. **Proposals are not permissions.** LLM output, ontology proposals and skill
+   instructions are untrusted inputs until validated and explicitly approved
+   where approval is required.
+3. **Explicit capabilities.** External actions are available only through
+   registered capabilities and controlled handlers.
+4. **Validated plans.** Execution plans bind proposed actions to identities,
+   contracts, state revisions, evidence references and capability requirements.
+5. **Durable intent and outcomes.** The runtime records execution intent and
+   action outcomes so interrupted work can be inspected and reconciled.
+6. **Uncertainty is preserved.** An unknown external outcome is not silently
+   treated as success or automatically replayed.
+7. **Replaceable intelligence.** Model providers can be changed without
+   changing the deterministic execution boundary.
+8. **Optional subsystems remain optional.** The kernel must not require a
+   robotics device, simulator, ontology library, GPU or model provider merely
+   to initialize.
 
-Validates proposed execution plans, their status, action structure
-and capability requirements.
+## 3. System topology
 
-### Planning
+```text
+                         USER / EXTERNAL INPUT
+                                  |
+                                  v
+                         INPUT + CONTEXT LAYER
+                                  |
+                    +-------------+-------------+
+                    |                           |
+                    v                           v
+              SKILL RESOLUTION            LANGUAGE HANDLING
+                    |                           |
+                    +-------------+-------------+
+                                  |
+                                  v
+                       OPTIONAL INTELLIGENCE
+                     (interpretation / proposals)
+                                  |
+                                  v
+                         PROPOSAL VALIDATION
+                                  |
+                                  v
+                       DETERMINISTIC KERNEL
+                  +---------------+----------------+
+                  |               |                |
+                  v               v                v
+              PLANNING       AUTHORIZATION      EVIDENCE /
+                  |           + RESERVATION      PROVENANCE
+                  |               |                |
+                  +---------------+----------------+
+                                  |
+                                  v
+                           EXECUTION DISPATCH
+                                  |
+                     +------------+------------+
+                     |                         |
+                     v                         v
+              REGISTERED HANDLERS        DURABLE JOURNAL
+                     |                         |
+                     v                         v
+              RESULT VALIDATION          RECOVERY /
+                     |                   RECONCILIATION
+                     +------------+------------+
+                                  |
+                                  v
+                       RECORDED EXECUTION RESULT
 
-Produces an immutable execution plan containing:
+       Optional sibling subsystems (not execution authorities):
+       - sovereign_robotics/
+       - sovereign_reasoning/
+```
 
-- Plan identity.
-- Task and execution identity.
-- Expected state revision and hash.
-- Contract identity and version.
-- Proposed actions.
-- Evidence references.
-- Capability requirements.
-- Validation status and violations.
+The diagram shows logical responsibilities, not a claim that every workflow
+must invoke every subsystem. A deterministic workflow can run without an LLM.
+A non-robotics workflow does not load robotics components. Ontology reasoning
+is used only when an application explicitly invokes it.
 
-### Authorization and reservations
+## 4. Core execution kernel: `sovereign/`
 
-Checks capabilities and reserves required resources before
-execution.
+The core package owns application execution authority.
 
-Reservations have explicit lifecycle states and are reconciled
-against the authoritative resource backend.
+### 4.1 Core primitives
 
-### Dispatcher
+`sovereign/core/` contains foundational types and contracts, canonical
+serialization and hashing, state and transition primitives, capabilities,
+policy, budgets, events, results, errors, audit and provenance structures.
 
-Routes authorized actions to registered execution handlers.
+These types establish the data contracts used by higher-level runtime
+components. They are not intended to embed model-specific or hardware-specific
+behavior.
 
-Handlers receive an explicit action context and idempotency key.
+### 4.2 Harness and planning
 
-### Persistence
+`sovereign/harness/` contains the interfaces and components for request
+context, language handling, interpretation, planning, validation,
+authorization, execution and output handling.
 
-SQLite provides durable storage for:
+The planner produces a structured execution plan. The harness validates
+its shape, status, contract requirements and action/capability constraints.
+A natural-language request or a model-generated action is not itself an
+executable plan.
 
-- Execution runs.
-- Individual action outcomes.
-- Reservation state.
-- Reservation transition events.
+### 4.3 Capabilities and dispatch
 
-Database migrations are managed centrally.
+`sovereign/capabilities/` defines the capability catalogue and integration
+interfaces. `sovereign/runtime/` coordinates execution and dispatches
+authorized actions to registered handlers.
 
-### Recovery
+Handlers receive an explicit action context and idempotency information.
+They do not receive unrestricted authority merely because an LLM or skill
+requested an operation.
 
-Recovery inspects unfinished execution records and reconciles
-reservation state with the backend.
+### 4.4 Persistence and recovery
 
-Uncertain external action outcomes are not automatically replayed.
+The runtime persistence components use SQLite-backed records for execution
+runs, action outcomes, reservations and transition events. Recovery inspects
+unfinished work and reconciles state against the relevant authoritative
+backend where a handler supports that operation.
 
-They require authoritative handler-level reconciliation.
+The runtime distinguishes pending, running, successful, failed and unknown
+outcomes. An uncertain external result must remain unresolved until
+handler-level reconciliation supplies authoritative evidence.
 
-## 4. Execution lifecycle
+SQLite transactions and idempotency keys do not provide universal
+distributed exactly-once execution. External handlers must implement
+appropriate idempotency and reconciliation contracts.
 
-    Objective
-        |
-        v
-    Planning
-        |
-        v
-    Plan validation
-        |
-        v
-    Authorization
-        |
-        v
-    Resource reservation
-        |
-        v
-    State freshness check
-        |
-        v
-    Durable execution intent
-        |
-        v
-    Action dispatch
-        |
-        v
-    Durable action outcome
-        |
-        v
-    Resource consumption
-        |
-        v
-    Execution record
+### 4.5 Evidence and provenance
 
-Any failed validation prevents dispatch.
+`sovereign/evidence/` contains claim, ledger, verification, contradiction
+and audit components. Evidence records support traceability and review; they
+do not make an unverified external statement true. The runtime must retain
+the distinction between a proposal, evidence supporting a claim and an
+authoritative execution result.
 
-Any uncertain external outcome remains explicitly unresolved.
+### 4.6 Language and model adapters
 
-## 5. Persistence and recovery
+`sovereign/languages/` separates normalization, detection, terminology,
+metadata, profiles and evaluation from domain execution logic.
 
-Execution intent is persisted before external dispatch.
+`sovereign/models/` provides replaceable model interfaces and the Ollama
+adapter/router implementation. Model availability is optional. Missing or
+unreachable providers must be reported explicitly for model-dependent
+operations and must not prevent deterministic workflows from running.
 
-Each action has its own durable record and idempotency key.
+## 5. Skill architecture
 
-The runtime distinguishes:
+Skills are domain-specific instruction packages, not executable authority.
 
-- Pending actions.
-- Running actions.
-- Successful actions.
-- Failed actions.
-- Unknown outcomes.
+The core skill interfaces live in `sovereign/skills/` and provide manifest
+validation, discovery, loading, registration, resolution and bounded context
+construction. Discovery is explicit: applications identify which skill roots
+to scan rather than granting arbitrary directories implicit authority.
 
-The reservation manager persists transitions before making
-external backend calls.
+The repository maintains separate skill roots:
 
-Recovery uses backend lookup and idempotent reconciliation
-where supported.
+```text
+skills/
+  general-customer-service/
+  e-commerce/
+  travel-hotel-reservation/
+  booking/
+  bid-inquiry/
 
-SQLite durability does not provide distributed exactly-once
-execution. External handlers must implement their own idempotency
-and reconciliation contracts.
+robotics/
+  skills/
+    environment-surveyor/
+    skill-learner/
+    skill-refiner/
+    skill-composer/
+    item-sorter/
+    pcb-assembler/
+    image-generator/
+    3d-print-generator/
+```
 
-## 6. Model integration
+Each skill directory contains a `SKILL.md` definition with YAML frontmatter
+and domain instructions. Robotics skills declare distinct `robotics.*`
+domains. The skill definitions may guide interpretation and produce
+structured proposals; they do not implement Python adapters, hardware
+drivers, safety-rated systems or capability grants.
 
-Models may contribute:
+## 6. Robotics subsystem: `sovereign_robotics/`
 
-- Interpretation.
-- Classification.
-- Planning proposals.
-- Evidence analysis.
-- Structured outputs.
+The robotics package is an optional sibling extension. It consumes suitable
+kernel contracts but keeps robotics-specific concerns outside `sovereign/`.
 
-Models do not independently determine:
+### 6.1 Temporal cycles
 
-- Authorization.
-- Capability grants.
-- Resource budgets.
-- Execution status.
-- Persistence transitions.
-- Whether an external action succeeded.
+`sovereign_robotics/cycles/` provides nominal cycle definitions, phase
+representations, coupling/synchronization primitives and coordination logic.
+It separates nominal timing from measured observations. Coupling values are
+analytical signals; they are not actuator commands.
 
-These decisions belong to deterministic runtime components.
+The architecture supports nested temporal processes: higher-level task or
+coordination cycles can operate at a different cadence from lower-level
+control and actuator loops. The actual periods and scheduling guarantees are
+deployment-specific. The current Python components do not claim hard
+real-time scheduling.
 
-## 7. Extension points
+### 6.2 KAIROS robotics telemetry
 
-The runtime is designed to accept replaceable implementations
-of:
+`sovereign_robotics/kairos/` contains phase estimation, telemetry, residual
+analysis and anomaly-detection components. KAIROS can analyze observed
+temporal relationships and deviations. It is an observability and
+coordination aid, not an authorization system, actuator controller or
+safety-rated interlock.
 
-- Planning components.
-- Model adapters.
-- Action handlers.
-- Capability evaluators.
-- Resource backends.
-- State freshness guards.
-- Execution record sinks.
+### 6.3 Sensors and actuators
 
-Integrations must respect the execution and persistence
-contracts.
+`sovereign_robotics/sensors/` defines sensor interfaces, normalization and
+registration. `sovereign_robotics/actuators/` defines actuator interfaces
+and registration.
 
-## 8. Alpha scope
+These abstractions establish software boundaries for device-specific
+implementations. Their presence does not imply that production hardware
+drivers or certified device integrations are included.
 
-The initial alpha prioritizes a working execution kernel,
-durable local persistence, explicit authorization and
-replaceable external integrations.
+### 6.4 Safety validation
 
-It does not claim distributed consensus, universal exactly-once
-execution, production-grade high availability or unrestricted
-autonomous operation.
+`sovereign_robotics/safety/` contains software-side command validation and
+interlock abstractions. These checks are useful defense-in-depth but do not
+replace independent hardware interlocks, safety-rated controllers, risk
+assessment or applicable machinery/robotics standards.
 
-## Robotics extension boundary
+No LLM, skill, KAIROS observation or ordinary Python validation routine may
+be treated as the final physical safety authority.
 
-The `sovereign_robotics` package is a sibling of `sovereign`, not a replacement
-for the execution kernel. It may consume trusted planning, authorization,
-capability and journaling interfaces from `sovereign`, but the core engine does
-not require robotics dependencies. Robotics-specific temporal primitives,
-sensor normalization, actuator adapters, motion planning and simulation remain
-in `sovereign_robotics`.
+### 6.5 Simulation demonstrator
 
-The initial temporal foundation lives in `sovereign_robotics/cycles/`. It
-separates nominal cycle definitions from measured observations and treats
-coupling values as analytical signals rather than actuator commands. KAIROS
-may consume these observations for phase-aware telemetry analysis, but neither
-KAIROS nor an LLM is an actuator authorization or physical safety mechanism.
-See `docs/robotics/TEMPORAL_FOUNDATION.md` for the timestamp, phase and safety
-contracts.
+`sovereign_robotics/simulation/` contains a dependency-free two-joint planar
+arm demonstrator, kinematics, a simulated actuator-feedback path, a binary
+gripper and a deterministic pick-and-place task. The KAIROS bridge derives
+phase observations from measured simulated joint positions.
 
+This is a software demonstrator. It does not provide collision physics,
+hard-real-time control, production hardware drivers or a certified safety
+system. See:
 
-## Minimal robotics simulation
+- `docs/robotics/TEMPORAL_FOUNDATION.md`
+- `docs/robotics/INTERFACES_AND_SAFETY.md`
+- `docs/robotics/PLANAR_ARM_SIMULATION.md`
+- `docs/robotics/PROJECT_STATUS.md`
 
-The initial executable demonstrator is a two-joint planar arm in
-`sovereign_robotics/simulation/`. It exercises forward/inverse kinematics,
-velocity-limited simulated actuator feedback, short-lived commands validated
-by the robotics safety validator, a binary gripper and deterministic
-pick-and-place. `PlanarArmKAIROSMonitor` converts measured joint positions to
-KAIROS phase estimates and cycle observations. It is a software simulation
-only: it does not implement collision physics, hard-real-time control,
-hardware safety or production hardware drivers. See
-`docs/robotics/PLANAR_ARM_SIMULATION.md`.
+## 7. Ontology and reasoning subsystem: `sovereign_reasoning/`
+
+`sovereign_reasoning/` is a portable sibling package with its own
+`pyproject.toml`, README, architecture note, tests, example and MIT licence.
+It is dependency-free by default and does not import or modify the core
+execution kernel.
+
+### 7.1 Native reasoning components
+
+The package currently separates these responsibilities:
+
+| Module | Responsibility |
+|---|---|
+| `core.py` | Immutable facts, positive rule representation, deterministic joins, fixpoint closure and derivation provenance |
+| `expressions.py` | Finite-interpretation set semantics for the supported class-expression subset |
+| `ontology.py` | Dependency-free ontology container and optional RDFLib/OWLAPY interoperability probes |
+| `reasoning.py` | Reasoning-cycle facade |
+| `meta_reasoning.py` | Supervisory assessment and recommendations |
+| `runtime.py` | Synchronous composition of the reasoning and meta-reasoning cycles |
+| `validation.py` | Explicit positive/negative fact-pair checks; not full Description Logic consistency |
+| `kairos/adapter.py` | Host-driven due-time scheduling adapter |
+| `llm/proposals.py` | Provider-neutral candidate ontology proposals and approval boundary |
+
+The reasoning cycle computes a monotonic closure over asserted facts and
+explicit positive rules. Derivations retain their rule identifiers and
+premises. The meta-reasoning cycle assesses convergence and configured
+resource/iteration limits and can recommend review. It does not silently
+rewrite ontology facts or grant itself authority to mutate the ontology.
+
+### 7.2 Formal scope and semantic limits
+
+The native rule engine is a bounded Datalog-style positive-rule reasoner
+using deterministic forward chaining. The class-expression evaluator
+supports a selected subset over an explicitly supplied finite
+interpretation, including named classes, intersection, union, complement,
+existential restrictions and universal restrictions.
+
+These are bounded implementation contracts, not a claim of complete OWL 2
+DL reasoning or complete OWL 2 RL conformance. The finite interpretation
+uses explicit finite-domain set semantics. The positive rule engine is
+monotonic; it does not implement negation-as-failure or general
+non-monotonic revision. Absence of a fact must not be interpreted as proof
+of its negation in an open-world integration.
+
+OWLAPY and RDFLib are optional interoperability dependencies. Their
+installation does not silently upgrade the native engine into a complete
+Description Logic reasoner. Owlready2 is not a dependency.
+
+### 7.3 Twin cycles and KAIROS scheduling
+
+The reasoning and meta-reasoning cycles are separate computational
+responsibilities. The included runtime composes them synchronously. The
+KAIROS adapter exposes host-driven due-time checks; the host supplies the
+clock and owns scheduling, persistence, lifecycle and exception policy.
+The adapter does not create background threads or timers and makes no
+hard-real-time guarantee.
+
+This reasoning scheduler is distinct from the robotics telemetry and
+temporal components in `sovereign_robotics/kairos/`. They share the broader
+temporal-coordination concept but are separate adapters and packages.
+
+### 7.4 LLM boundary
+
+An LLM may propose candidate facts or rules through the provider-neutral
+proposal contract. The proposal is validated and must be explicitly approved
+before it is applied. The subsystem does not call a model provider itself.
+Ontology changes should be versioned and reviewed by the host application.
+
+See `sovereign_reasoning/README.md` and
+`sovereign_reasoning/ARCHITECTURE.md` for package-level usage and limits.
+
+## 8. End-to-end execution lifecycle
+
+A typical action-bearing workflow follows this sequence:
+
+1. Receive and preserve the original request.
+2. Normalize language and construct bounded request context.
+3. Resolve the relevant domain skill, if any.
+4. Obtain an interpretation or structured proposal from an optional model.
+5. Validate the proposal against the expected schema and application policy.
+6. Construct an execution plan with identity, contract and state references.
+7. Check required capabilities and authorization.
+8. Reserve resources where the operation requires them.
+9. Revalidate state freshness and persist execution intent.
+10. Dispatch only authorized actions to registered handlers.
+11. Validate handler results and persist action outcomes.
+12. Reconcile uncertain external outcomes where supported.
+13. Return the recorded execution result, preserving failure and uncertainty.
+
+Not every workflow needs an LLM, a skill, ontology reasoning or robotics.
+Subsystems are invoked explicitly according to application requirements.
+
+## 9. Trust boundaries and threat model
+
+| Input or component | Treatment |
+|---|---|
+| User input and external content | Untrusted input |
+| LLM output | Untrusted proposal |
+| Skill instructions | Domain guidance, not permissions |
+| Ontology proposal | Candidate knowledge requiring validation and approval |
+| Registered capability definitions | Application-controlled authority catalogue |
+| Policy and authorization | Deterministic execution gate |
+| Handler response | Untrusted until contract/result validation |
+| Durable local execution record | Authoritative record of what the local runtime recorded |
+| Sensor observation | Measurement subject to validation, calibration and provenance |
+| KAIROS analysis | Temporal telemetry, not safety authorization |
+
+Security controls include schema validation, deny-by-default authorization,
+restricted handler registration, secret separation, auditability and
+explicit handling of unavailable providers and uncertain external outcomes.
+See `THREAT_MODEL.md` for the repository threat model.
+
+## 10. Dependencies and packaging
+
+The root project targets Python 3.11+ and declares no mandatory runtime
+dependencies. Optional development tools are declared in the `dev` extra.
+The `reasoning-ontology` extra provides OWLAPY and RDFLib interoperability
+dependencies.
+
+The root Hatchling configuration packages `sovereign`,
+`sovereign_robotics` and `sovereign_reasoning`. The reasoning subsystem also
+has its own `pyproject.toml` and can be installed independently from its
+directory. Optional dependencies should remain optional unless a subsystem
+contract explicitly changes.
+
+The root project currently declares a `sovereign` console-script entry
+point. Confirm that its target exists and that the wheel is buildable before
+relying on that command in a deployment. A source-tree test pass alone is
+not proof of a clean wheel/sdist build or successful installation.
+
+## 11. Verification strategy
+
+Verification should be layered:
+
+- Unit tests for core types, canonicalization, hashing, policy, planning,
+  authorization, dispatch, persistence and recovery.
+- Skill tests for manifest parsing, discovery, loading, context and proposal
+  validation.
+- Robotics tests for temporal primitives, sensor/actuator interfaces,
+  software safety validation, KAIROS telemetry and simulation.
+- Reasoning tests for rule closure, provenance, expression evaluation,
+  validation, meta-reasoning, proposal approval and scheduling.
+- Integration tests for provider-independent startup, deterministic
+  workflows, optional subsystem isolation and failure handling.
+- Packaging tests for wheel/sdist creation and clean installation in a fresh
+  environment.
+
+A release statement must distinguish source-level tests, static checks,
+package-build verification and deployment-level hardware validation. Passing
+software tests does not establish physical safety or production readiness.
+
+## 12. Current scope and non-goals
+
+The repository is an alpha implementation. Its architecture does not claim:
+
+- Complete OWL 2 DL reasoning.
+- Complete OWL 2 RL conformance.
+- Distributed consensus or universal exactly-once execution.
+- Hard-real-time scheduling.
+- Production-ready hardware drivers for arbitrary robots.
+- Certified or safety-rated physical interlocks.
+- Collision-physics completeness in the planar-arm demonstrator.
+- Unrestricted autonomous operation or model-controlled authorization.
+
+These boundaries are intentional. The system favors explicit contracts,
+inspectable state, bounded reasoning and independently enforceable
+execution authority over implicit autonomy.
