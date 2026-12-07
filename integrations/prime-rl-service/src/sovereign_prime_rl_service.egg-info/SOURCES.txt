@@ -1,0 +1,11 @@
+LICENSE
+README.md
+pyproject.toml
+src/sovereign_prime_rl/__init__.py
+src/sovereign_prime_rl/client.py
+src/sovereign_prime_rl/config.py
+src/sovereign_prime_rl_service.egg-info/PKG-INFO
+src/sovereign_prime_rl_service.egg-info/SOURCES.txt
+src/sovereign_prime_rl_service.egg-info/dependency_links.txt
+src/sovereign_prime_rl_service.egg-info/top_level.txt
+tests/test_client.py
