@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sovereign-haystack-service"
+version = "0.1.0"
+description = "Optional HTTP adapter for externally hosted Haystack pipelines."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sovereign_haystack"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
