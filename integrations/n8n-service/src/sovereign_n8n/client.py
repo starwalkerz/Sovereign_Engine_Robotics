@@ -82,7 +82,13 @@ class N8nClient:
         *,
         idempotency_key: str | None = None,
     ) -> Any:
-        """Invoke an allowlisted workflow's configured production webhook.
+        """Low-level invocation of an allowlisted production webhook.
+
+        This method is a transport primitive, not an authorization boundary.
+        Production Sovereign integrations should expose it only inside the
+        one-shot ``sovereign_n8n.worker`` process, invoked by the generic
+        Sovereign external-process bridge after normal dispatch authorization.
+        Never hand this client or its credentials to a model or untrusted plugin.
 
         n8n must have a Webhook trigger configured for the contract's path and
         published/active as appropriate. The workflow controls its own response

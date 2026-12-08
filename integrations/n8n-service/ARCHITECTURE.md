@@ -22,3 +22,18 @@ The adapter returns external responses and execution records only. It does not w
 ## Dependencies
 
 Python standard library only. n8n and its runtime, database, nodes, credentials, and workflow dependencies remain entirely external.
+
+
+## Sovereign authority boundary
+
+The low-level HTTP client is a transport primitive and does not authorize an
+action. Production invocation should occur through `sovereign_n8n.worker`,
+launched by `integrations/external-process-bridge/` only after Sovereign's normal
+planning, validation, authorization and dispatch stages. The worker accepts a
+fixed operator-configured mapping from action type to workflow ID/webhook path;
+requests cannot choose a workflow ID or URL. Worker responses are untrusted
+results, not permissions or approvals for subsequent actions.
+
+Do not expose the low-level client or its credentials to models, skills or
+untrusted plugin code. n8n workflows must not receive credentials that let them
+bypass Sovereign for Sovereign-controlled operations.
