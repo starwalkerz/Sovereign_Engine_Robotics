@@ -52,10 +52,13 @@ class LearningRequest:
 
 @dataclass(frozen=True, slots=True)
 class EnginePermit:
-    """Signed-off context projection returned by the main engine boundary.
+    """Trusted host-supplied authorization context for one learning request.
 
-    This is not a token the integration can manufacture. The engine adapter must
-    resolve the live task and report which consulting daemons authorized it.
+    This dataclass is not cryptographically signed and is not a security token.
+    The host adapter must resolve the live task and consulting-daemon decisions.
+    Never accept an EnginePermit produced by an untrusted plugin as proof of
+    authorization to the main Sovereign Engine. The learning integration's
+    outputs remain proposals and must return to Sovereign for approval.
     """
     authorized: bool
     task_id: str

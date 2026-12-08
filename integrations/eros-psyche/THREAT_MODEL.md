@@ -9,4 +9,6 @@
 - **Reporting loss:** a reporter is mandatory; failures propagate rather than being represented as successful learning.
 - **Malicious scope files:** symlinked scope directories/files are rejected, file size is bounded, metadata keys are allowlisted, and only a constrained frontmatter subset is parsed.
 
-The host must protect its engine adapter, reviewer, tester, recorder and scope directory as trusted configuration. This package does not itself authenticate users, sign engine permits or sandbox arbitrary model code.
+The host must protect its engine adapter, reviewer, tester, recorder and scope directory as trusted configuration. `EnginePermit` is a typed in-process context object, not a cryptographically signed token; this package does not authenticate users or sign permits. Never accept a permit created by this integration as authorization to the main engine. This package does not sandbox arbitrary model code.
+
+Stirpes is an evidence source only. Eros/Psyche outputs are learning proposals and cannot authorize, commit or apply changes to Sovereign-controlled state. If this integration is run as an untrusted process, pass it only a host-filtered evidence projection rather than a live broad-access `StirpesLens`.
