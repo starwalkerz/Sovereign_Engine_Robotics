@@ -1,0 +1,11 @@
+LICENSE
+README.md
+pyproject.toml
+src/sovereign_external_process_bridge.egg-info/PKG-INFO
+src/sovereign_external_process_bridge.egg-info/SOURCES.txt
+src/sovereign_external_process_bridge.egg-info/dependency_links.txt
+src/sovereign_external_process_bridge.egg-info/top_level.txt
+src/sovereign_process_bridge/__init__.py
+src/sovereign_process_bridge/contracts.py
+src/sovereign_process_bridge/handler.py
+tests/test_bridge.py
